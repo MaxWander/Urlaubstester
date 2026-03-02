@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reiseziel-Finder (30 Fragen)</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin: 0; background:#f6f7fb; color:#111; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 24px; }
+    .card { background:#fff; border-radius: 14px; padding: 18px 18px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p.muted { margin: 0 0 16px; color:#555; }
+    .topbar { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom: 14px; }
+    .progress { flex:1; height: 10px; background:#e8e9ee; border-radius:999px; overflow:hidden; }
+    .progress > div { height: 100%; width: 0%; background:#3b82f6; transition: width .2s ease; }
+    .qtitle { font-weight: 650; margin: 10px 0 12px; font-size: 18px; }
+    .options { display:grid; gap:10px; margin: 10px 0 14px; }
+    .opt {
+      border: 1px solid #d9dbe7; background:#fff; border-radius: 12px;
+      padding: 12px 12px; cursor: pointer; user-select:none;
+      display:flex; gap:10px; align-items:flex-start;
+      transition: transform .05s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .opt:hover { border-color:#aab0c8; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .opt:active { transform: scale(0.995); }
+    .opt input { margin-top: 3px; }
+    .nav { display:flex; gap:10px; justify-content:space-between; }
+    button {
+      border: 0; background:#111; color:#fff; padding: 10px 14px; border-radius: 10px;
+      cursor:pointer; font-weight: 650;
+    }
+    button.secondary { background:#e8e9ee; color:#111; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .result { display:grid; gap:12px; }
+    .pillrow { display:flex; flex-wrap:wrap; gap:8px; }
+    .pill { background:#eef2ff; color:#1e3a8a; padding: 6px 10px; border-radius:999px; font-size: 12px; }
+    details { background:#fafafa; border:1px solid #eee; border-radius: 12px; padding: 10px 12px; }
+    summary { cursor:pointer; font-weight:650; }
+    .small { font-size: 12px; color:#666; }
+    .footer { margin-top: 14px; color:#777; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="app">
+      <h1>Reiseziel-Finder</h1>
+      <p class="muted">Beantworte 30 Fragen. Am Ende bekommst du <b>ein fixes Reiseziel</b>.</p>
+
+      <div class="topbar">
+        <div class="progress" aria-label="Fortschritt"><div id="prog"></div></div>
+        <div class="small"><span id="pos">1</span>/30</div>
+      </div>
+
+      <div id="view"></div>
+
+      <div class="footer">
+        Tipp: Du kannst die Ziele, Fragen und Gewichtungen unten im Code anpassen.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // 1) Ziele (30 Stück)
+    // =========================
+    const destinations = [
+      { id:"barcelona", name:"Barcelona (Spanien)", tags:["city","beach","culture","nightlife","europe"] },
+      { id:"lisbon", name:"Lissabon (Portugal)", tags:["city","food","culture","europe","coast"] },
+      { id:"rome", name:"Rom (Italien)", tags:["city","history","culture","food","europe"] },
+      { id:"athens", name:"Athen (Griechenland)", tags:["city","history","culture","europe"] },
+      { id:"dubrovnik", name:"Dubrovnik (Kroatien)", tags:["coast","oldtown","beach","europe"] },
+      { id:"edinburgh", name:"Edinburgh (Schottland)", tags:["city","culture","cooler","europe"] },
+      { id:"reykjavik", name:"Island (Reykjavík + Natur)", tags:["nature","cooler","adventure","europe"] },
+      { id:"stockholm", name:"Stockholm (Schweden)", tags:["city","cooler","water","europe"] },
+      { id:"istanbul", name:"Istanbul (Türkei)", tags:["city","culture","food","bargain"] },
+      { id:"marrakesh", name:"Marrakesch (Marokko)", tags:["culture","markets","heat","exotic"] },
+
+      { id:"capetown", name:"Kapstadt (Südafrika)", tags:["nature","city","ocean","adventure"] },
+      { id:"vancouver", name:"Vancouver (Kanada)", tags:["nature","city","mild","adventure"] },
+      { id:"kyoto", name:"Kyoto (Japan)", tags:["culture","temples","city","asia"] },
+      { id:"seoul", name:"Seoul (Südkorea)", tags:["city","food","modern","asia"] },
+      { id:"singapore", name:"Singapur", tags:["city","modern","food","asia"] },
+      { id:"bali", name:"Bali (Indonesien)", tags:["beach","nature","relax","asia"] },
+      { id:"sydney", name:"Sydney (Australien)", tags:["city","beach","mild","oceania"] },
+      { id:"nyc", name:"New York City (USA)", tags:["city","culture","shopping","usa"] },
+      { id:"sf", name:"San Francisco (USA)", tags:["city","mild","scenic","usa"] },
+      { id:"mexicocity", name:"Mexiko-Stadt (Mexiko)", tags:["city","culture","food","latin"] },
+
+      { id:"rio", name:"Rio de Janeiro (Brasilien)", tags:["beach","city","nature","latin"] },
+      { id:"cusco", name:"Cusco (Peru)", tags:["nature","hiking","history","latin"] },
+      { id:"petra", name:"Petra (Jordanien)", tags:["history","desert","culture","mideast"] },
+      { id:"zanzibar", name:"Zanzibar (Tansania)", tags:["beach","relax","warm","africa"] },
+      { id:"seychelles", name:"Seychellen", tags:["beach","luxury","relax","warm"] },
+      { id:"madeira", name:"Madeira (Portugal)", tags:["nature","hiking","mild","europe"] },
+      { id:"dolomites", name:"Dolomiten (Italien)", tags:["mountains","hiking","nature","europe"] },
+      { id:"amalfi", name:"Amalfiküste (Italien)", tags:["coast","beach","scenic","europe"] },
+      { id:"santorini", name:"Santorin (Griechenland)", tags:["island","beach","scenic","europe"] },
+      { id:"bergen", name:"Bergen (Norwegen)", tags:["nature","fjords","cooler","europe"] }
+    ];
+
+    // =========================
+    // 2) Fragen (30)
+    // Jede Antwort vergibt Punkte auf "tags"
+    // =========================
+    const questions = [
+      q("Was reizt dich am meisten?", [
+        a("Strand & Meer", { beach: 3, coast: 2, island: 1, relax: 1 }),
+        a("Städte & Sightseeing", { city: 3, culture: 2, shopping: 1 }),
+        a("Natur & Landschaft", { nature: 3, scenic: 2, mountains: 1, fjords: 1 }),
+        a("Abenteuer & Action", { adventure: 3, hiking: 2, nature: 1 })
+      ]),
+      q("Wie wichtig ist warmes Wetter?", [
+        a("Sehr wichtig", { warm: 3, heat: 2, beach: 1 }),
+        a("Egal", { mild: 1, warm: 1, cooler: 1 }),
+        a("Lieber mild/kühl", { cooler: 3, mild: 2 }),
+        a("Hauptsache trocken", { relax: 1, adventure: 1 })
+      ]),
+      q("Welche Stimmung passt zu dir?", [
+        a("Entspannt", { relax: 3, beach: 2 }),
+        a("Lebendig & urban", { city: 3, nightlife: 2, modern: 1 }),
+        a("Ruhig & naturnah", { nature: 3, hiking: 1, fjords: 1 }),
+        a("Exotisch & anders", { exotic: 3, markets: 2, mideast: 1 })
+      ]),
+      q("Wie wichtig ist gutes Essen?", [
+        a("Sehr wichtig", { food: 3, culture: 1 }),
+        a("Ganz nett", { food: 1 }),
+        a("Nicht so wichtig", { }),
+        a("Streetfood-Vibes!", { food: 2, markets: 2, modern: 1 })
+      ]),
+      q("Wie reist du am liebsten?", [
+        a("Roadtrip / viel bewegen", { scenic: 2, adventure: 2, nature: 1 }),
+        a("Ein Ort als Base", { relax: 2, beach: 1 }),
+        a("City-Hopping", { city: 3, culture: 1 }),
+        a("Gemischt", { city: 1, nature: 1, beach: 1 })
+      ]),
+      q("Welche Kulisse findest du am attraktivsten?", [
+        a("Altstadt & Geschichte", { history: 3, oldtown: 2, culture: 1 }),
+        a("Moderne Skyline", { modern: 3, city: 2 }),
+        a("Berge & Seen", { mountains: 3, hiking: 2, nature: 1 }),
+        a("Tropisch & grün", { nature: 2, beach: 2, relax: 1, warm: 1 })
+      ]),
+      q("Wie viel Trubel ist okay?", [
+        a("Viel Trubel ist gut", { city: 2, nightlife: 2 }),
+        a("Mittel", { city: 1, nature: 1 }),
+        a("Lieber ruhig", { relax: 2, nature: 2 }),
+        a("Kommt auf den Tag an", { city: 1, relax: 1 })
+      ]),
+      q("Welche Aktivität klingt am besten?", [
+        a("Museum/Architektur", { culture: 3, history: 2, city: 1 }),
+        a("Wandern", { hiking: 3, mountains: 2, nature: 1 }),
+        a("Schnorcheln/Strandtag", { beach: 3, relax: 2 }),
+        a("Food-Märkte", { markets: 3, food: 2, culture: 1 })
+      ]),
+      q("Wie wichtig sind Postkarten-Fotos?", [
+        a("Sehr", { scenic: 3, coast: 1, island: 1 }),
+        a("Normal", { scenic: 1 }),
+        a("Egal", { }),
+        a("Nur wenn’s wirklich krass ist", { scenic: 2, nature: 1 })
+      ]),
+      q("Welche Region zieht dich spontan mehr an?", [
+        a("Europa", { europe: 2 }),
+        a("Asien", { asia: 2 }),
+        a("Amerika", { usa: 1, latin: 2 }),
+        a("Afrika/Naher Osten", { africa: 2, mideast: 2 })
+      ]),
+
+      // Ab hier 20 weitere Fragen (ähnlicher Stil, aber andere Schwerpunkte)
+      q("Wie sieht dein perfekter Abend aus?", [
+        a("Tapas/Restaurant + Spaziergang", { food: 2, city: 1, culture: 1 }),
+        a("Sonnenuntergang am Strand", { beach: 2, relax: 2, scenic: 1 }),
+        a("Bar/Clubs", { nightlife: 3, city: 2 }),
+        a("Hütte/ruhige Unterkunft", { nature: 2, mountains: 1, relax: 1 })
+      ]),
+      q("Wie wichtig ist Shopping?", [
+        a("Sehr", { shopping: 3, city: 2 }),
+        a("Manchmal", { shopping: 1, city: 1 }),
+        a("Kaum", { nature: 1 }),
+        a("Eher lokale Märkte", { markets: 2, culture: 1 })
+      ]),
+      q("Welche Landschaft reizt dich am meisten?", [
+        a("Fjorde/Klippen", { fjords: 3, nature: 2, cooler: 1 }),
+        a("Mediterrane Küste", { coast: 3, beach: 2, europe: 1 }),
+        a("Dschungel/Vulkan", { nature: 3, warm: 1, asia: 1 }),
+        a("Wüste/Steinlandschaft", { desert: 3, heat: 1, mideast: 1 })
+      ]),
+      q("Wie spontan willst du sein?", [
+        a("Sehr spontan", { adventure: 2, city: 1 }),
+        a("Geplant ist besser", { relax: 1 }),
+        a("Mix", { }),
+        a("Ich plane nur das Wichtigste", { scenic: 1 })
+      ]),
+      q("Was wäre dir unangenehm?", [
+        a("Kühle Abende", { warm: 2, heat: 1 }),
+        a("Sehr hohe Luftfeuchtigkeit", { cooler: 1, mild: 1 }),
+        a("Zu viele Menschen", { nature: 2, relax: 1 }),
+        a("Lange Wege", { city: 1, base: 1 })
+      ]),
+      q("Wie wichtig ist Wasser (Meer/See) nahebei?", [
+        a("Sehr wichtig", { beach: 2, water: 2, coast: 1 }),
+        a("Ganz nett", { water: 1 }),
+        a("Egal", { mountains: 1, city: 1 }),
+        a("Lieber Berge", { mountains: 2, hiking: 1 })
+      ]),
+      q("Welche Beschreibung passt eher?", [
+        a("Historisch", { history: 2, culture: 2 }),
+        a("Modern", { modern: 2, city: 2 }),
+        a("Natur pur", { nature: 3 }),
+        a("Luxus/Resort", { luxury: 3, relax: 2 })
+      ]),
+      q("Wie wichtig ist Budget/Preis-Leistung?", [
+        a("Sehr wichtig", { bargain: 3 }),
+        a("Mittel", { bargain: 1 }),
+        a("Nicht wichtig", { luxury: 2 }),
+        a("Ich will das Beste fürs Geld", { bargain: 2, scenic: 1 })
+      ]),
+      q("Wie stehst du zu Hitze?", [
+        a("Liebe ich", { heat: 3, warm: 2 }),
+        a("Okay", { warm: 1 }),
+        a("Eher nein", { cooler: 2, mild: 2 }),
+        a("Nur mit Meer", { heat: 1, beach: 2 })
+      ]),
+      q("Welche Unterkünfte bevorzugst du?", [
+        a("Boutique-Hotel", { city: 1, culture: 1, luxury: 1 }),
+        a("Apartment", { base: 1, city: 1 }),
+        a("Resort", { luxury: 2, relax: 2, beach: 1 }),
+        a("Cabin/Berg lodge", { nature: 2, mountains: 2, hiking: 1 })
+      ]),
+
+      q("Worauf hast du am wenigsten Lust?", [
+        a("Museen", { beach: 1, nature: 1 }),
+        a("Strand", { city: 1, culture: 1, hiking: 1 }),
+        a("Wandern", { city: 1, nightlife: 1 }),
+        a("Großstädte", { nature: 2, relax: 1 })
+      ]),
+      q("Was klingt am besten als Tagesprogramm?", [
+        a("Altstadt + Café", { oldtown: 2, culture: 1, city: 1 }),
+        a("Boot/Coastline", { coast: 2, scenic: 1, beach: 1 }),
+        a("Hike + Aussicht", { hiking: 2, scenic: 2, mountains: 1 }),
+        a("Streetfood-Tour", { food: 2, markets: 2 })
+      ]),
+      q("Wie wichtig ist Nachtleben?", [
+        a("Sehr", { nightlife: 3, city: 1 }),
+        a("Manchmal", { nightlife: 1 }),
+        a("Unwichtig", { relax: 1, nature: 1 }),
+        a("Eher Bars als Clubs", { nightlife: 2, food: 1 })
+      ]),
+      q("Welche Fotos willst du später sehen?", [
+        a("Tempel/Tradition", { culture: 2, temples: 2, asia: 1 }),
+        a("Strände", { beach: 2, island: 1 }),
+        a("Berge", { mountains: 2, hiking: 1 }),
+        a("Skyline", { modern: 2, city: 2 })
+      ]),
+      q("Wie wichtig ist „einmal im Leben“-Feeling?", [
+        a("Sehr", { exotic: 2, adventure: 2, scenic: 1 }),
+        a("Mittel", { scenic: 1 }),
+        a("Eher nicht", { europe: 1 }),
+        a("Nur wenn’s trotzdem entspannt ist", { relax: 2, scenic: 1 })
+      ]),
+      q("Welche Transportart macht dir Spaß?", [
+        a("Zu Fuß / Öffis", { city: 2, culture: 1 }),
+        a("Auto/Roadtrip", { scenic: 2, adventure: 2 }),
+        a("Roller/leicht mobil", { island: 1, beach: 1, adventure: 1 }),
+        a("Egal", { })
+      ]),
+      q("Wie wichtig ist „Grün“ (Natur) im Alltag dort?", [
+        a("Sehr", { nature: 3 }),
+        a("Mittel", { nature: 1 }),
+        a("Eher urban", { city: 2, modern: 1 }),
+        a("Kommt drauf an", { })
+      ]),
+      q("Was ist dir eher egal?", [
+        a("Wechselndes Wetter", { cooler: 1, mild: 1 }),
+        a("Lange Flugzeit", { asia: 1, oceania: 1, latin: 1, africa: 1 }),
+        a("Sprachen/Kulturunterschiede", { exotic: 1, culture: 1 }),
+        a("Komfort", { adventure: 1 })
+      ]),
+      q("Welche Kombination klingt am besten?", [
+        a("Stadt + Strand", { city: 2, beach: 2 }),
+        a("Kultur + Essen", { culture: 2, food: 2 }),
+        a("Natur + Wandern", { nature: 2, hiking: 2 }),
+        a("Luxus + Meer", { luxury: 2, beach: 2, relax: 1 })
+      ]),
+
+      // Letzte 10 Fragen (kurz, aber wirksam)
+      q("Wie „ikonisch“ soll es sein?", [
+        a("Sehr ikonisch", { city: 1, culture: 1, scenic: 2 }),
+        a("Eher unterschätzt", { bargain: 1, nature: 1 }),
+        a("Egal", { }),
+        a("Hauptsache Gefühl", { relax: 1, adventure: 1 })
+      ]),
+      q("Was triggert dich mehr?", [
+        a("Meerrauschen", { beach: 2, relax: 1 }),
+        a("Großstadt-Vibe", { city: 2, modern: 1 }),
+        a("Bergluft", { mountains: 2, hiking: 1 }),
+        a("Basare/Handwerk", { markets: 2, culture: 1 })
+      ]),
+      q("Wie wichtig ist „kühler schlafen“ nachts?", [
+        a("Sehr", { cooler: 2, mild: 1 }),
+        a("Mittel", { mild: 1 }),
+        a("Egal", { warm: 1 }),
+        a("Egal, wenn Klimaanlage", { modern: 1, luxury: 1 })
+      ]),
+      q("Was macht dich am glücklichsten im Urlaub?", [
+        a("Neue Eindrücke", { culture: 2, exotic: 1, city: 1 }),
+        a("Erholung", { relax: 3 }),
+        a("Bewegung", { hiking: 2, adventure: 1 }),
+        a("Mischung", { city: 1, relax: 1, nature: 1 })
+      ]),
+      q("Wie oft willst du den Ort wechseln?", [
+        a("Gar nicht", { base: 2, relax: 1 }),
+        a("1–2 mal", { scenic: 1, city: 1 }),
+        a("Mehrmals", { city: 2, adventure: 1 }),
+        a("Weiß nicht", { })
+      ]),
+      q("Welche Aussage passt?", [
+        a("Ich liebe Inseln", { island: 3, beach: 1 }),
+        a("Ich liebe Berge", { mountains: 3, hiking: 1 }),
+        a("Ich liebe Metropolen", { city: 3 }),
+        a("Ich liebe Kultur-Mix", { culture: 2, exotic: 1 })
+      ]),
+      q("Wie wichtig ist Baden im Meer?", [
+        a("Sehr", { beach: 3, coast: 1 }),
+        a("Vielleicht", { beach: 1 }),
+        a("Nein", { hiking: 1, city: 1 }),
+        a("Nur wenn warm", { warm: 1, beach: 2 })
+      ]),
+      q("Welche Jahreszeit-Atmosphäre willst du?", [
+        a("Sommer pur", { warm: 2, beach: 1, heat: 1 }),
+        a("Spätsommer entspannt", { mild: 2, relax: 1 }),
+        a("Frisch & klar", { cooler: 2, nature: 1 }),
+        a("Egal", { })
+      ]),
+      q("Wie wichtig ist „Wow“-Natur?", [
+        a("Sehr", { nature: 3, scenic: 2 }),
+        a("Mittel", { nature: 1 }),
+        a("Eher Stadt", { city: 2 }),
+        a("Beides", { city: 1, nature: 1 })
+      ]),
+      q("Letzte Frage: Was willst du am ehesten erzählen?", [
+        a("Die besten Spots/Views", { scenic: 3 }),
+        a("Das beste Essen", { food: 3 }),
+        a("Die besten Strände", { beach: 3 }),
+        a("Die beste Story/Erfahrung", { adventure: 2, exotic: 2 })
+      ])
+    ];
+
+    // =========================
+    // Hilfsfunktionen für Fragen
+    // =========================
+    function q(text, answers) { return { text, answers }; }
+    function a(label, tagPoints) { return { label, tagPoints }; }
+
+    // =========================
+    // 3) Scoring
+    // - Sammle Punkte pro Tag
+    // - Berechne für jedes Ziel: Summe (Punkte für Tags, die das Ziel hat)
+    // - Tie-Break: deterministic + "stabil" (Tag-Summe, dann Name)
+    // =========================
+    const state = {
+      index: 0,
+      chosen: Array(questions.length).fill(null),
+      tagScore: Object.create(null)
+    };
+
+    const view = document.getElementById("view");
+    const prog = document.getElementById("prog");
+    const pos = document.getElementById("pos");
+
+    function setProgress() {
+      const p = Math.round(((state.index) / questions.length) * 100);
+      prog.style.width = p + "%";
+      pos.textContent = String(state.index + 1);
+    }
+
+    function resetTagScore() {
+      state.tagScore = Object.create(null);
+      for (let i = 0; i < state.chosen.length; i++) {
+        const pick = state.chosen[i];
+        if (pick == null) continue;
+        const ans = questions[i].answers[pick];
+        for (const [tag, pts] of Object.entries(ans.tagPoints)) {
+          state.tagScore[tag] = (state.tagScore[tag] || 0) + pts;
+        }
+      }
+    }
+
+    function renderQuestion() {
+      setProgress();
+      const qObj = questions[state.index];
+      const picked = state.chosen[state.index];
+
+      view.innerHTML = `
+        <div class="qtitle">${escapeHtml(qObj.text)}</div>
+        <div class="options" id="opts"></div>
+        <div class="nav">
+          <button class="secondary" id="back" ${state.index === 0 ? "disabled" : ""}>Zurück</button>
+          <button id="next" ${picked == null ? "disabled" : ""}>${state.index === questions.length - 1 ? "Auswerten" : "Weiter"}</button>
+        </div>
+      `;
+
+      const opts = document.getElementById("opts");
+      qObj.answers.forEach((ans, i) => {
+        const id = `opt_${state.index}_${i}`;
+        const isChecked = picked === i;
+        const el = document.createElement("label");
+        el.className = "opt";
+        el.setAttribute("for", id);
+        el.innerHTML = `
+          <input type="radio" name="q${state.index}" id="${id}" ${isChecked ? "checked" : ""} />
+          <div><div><b>${escapeHtml(ans.label)}</b></div></div>
+        `;
+        el.addEventListener("click", () => {
+          state.chosen[state.index] = i;
+          document.getElementById("next").disabled = false;
+        });
+        opts.appendChild(el);
+      });
+
+      document.getElementById("back").addEventListener("click", () => {
+        if (state.index > 0) state.index--;
+        renderQuestion();
+      });
+
+      document.getElementById("next").addEventListener("click", () => {
+        if (state.chosen[state.index] == null) return;
+        if (state.index === questions.length - 1) {
+          showResult();
+        } else {
+          state.index++;
+          renderQuestion();
+        }
+      });
+    }
+
+    function computeDestinationScores() {
+      resetTagScore();
+
+      const scores = destinations.map(d => {
+        let s = 0;
+        for (const t of d.tags) {
+          s += (state.tagScore[t] || 0);
+        }
+        return { ...d, score: s };
+      });
+
+      // Deterministischer Tie-Break:
+      // 1) höherer Score
+      // 2) mehr Tag-Matches mit >0 Punkten
+      // 3) Name alphabetisch
+      scores.sort((x, y) => {
+        if (y.score !== x.score) return y.score - x.score;
+
+        const xm = x.tags.reduce((acc, t) => acc + ((state.tagScore[t] || 0) > 0 ? 1 : 0), 0);
+        const ym = y.tags.reduce((acc, t) => acc + ((state.tagScore[t] || 0) > 0 ? 1 : 0), 0);
+        if (ym !== xm) return ym - xm;
+
+        return x.name.localeCompare(y.name, "de");
+      });
+
+      return scores;
+    }
+
+    function showResult() {
+      prog.style.width = "100%";
+      pos.textContent = "30";
+
+      const scores = computeDestinationScores();
+      const winner = scores[0];
+
+      // Top Tags (zur Transparenz)
+      const topTags = Object.entries(state.tagScore)
+        .sort((a,b) => b[1] - a[1])
+        .slice(0, 8)
+        .filter(([,v]) => v > 0);
+
+      view.innerHTML = `
+        <div class="result">
+          <div class="qtitle">Dein Ziel ist:</div>
+          <div style="font-size:22px; font-weight:800;">${escapeHtml(winner.name)}</div>
+
+          <div class="pillrow">
+            ${winner.tags.map(t => `<span class="pill">${escapeHtml(t)}</span>`).join("")}
+          </div>
+
+          <div class="small">Warum dieses Ziel? Es hat die höchste Übereinstimmung mit deinen Antworten (Tag-Scoring).</div>
+
+          <details>
+            <summary>Details (Scores ansehen)</summary>
+            <div class="small" style="margin-top:10px;">
+              <b>Top Tags aus deinen Antworten:</b><br/>
+              ${topTags.length ? topTags.map(([t,v]) => `${escapeHtml(t)}: ${v}`).join("<br/>") : "—"}
+              <hr style="border:0;border-top:1px solid #eee; margin:10px 0;">
+              <b>Top 10 Ziele:</b><br/>
+              ${scores.slice(0,10).map(s => `${escapeHtml(s.name)} — ${s.score} Punkte`).join("<br/>")}
+            </div>
+          </details>
+
+          <div class="nav">
+            <button class="secondary" id="restart">Neu starten</button>
+            <button id="review">Antworten ansehen</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("restart").addEventListener("click", () => {
+        state.index = 0;
+        state.chosen = Array(questions.length).fill(null);
+        state.tagScore = Object.create(null);
+        renderQuestion();
+      });
+
+      document.getElementById("review").addEventListener("click", () => {
+        showReview();
+      });
+    }
+
+    function showReview() {
+      const rows = questions.map((qq, i) => {
+        const pick = state.chosen[i];
+        const ansLabel = pick == null ? "—" : qq.answers[pick].label;
+        return `<div style="padding:10px 0;border-bottom:1px solid #eee;">
+          <div class="small"><b>Frage ${i+1}:</b> ${escapeHtml(qq.text)}</div>
+          <div>${escapeHtml(ansLabel)}</div>
+        </div>`;
+      }).join("");
+
+      view.innerHTML = `
+        <div class="qtitle">Deine Antworten</div>
+        <div>${rows}</div>
+        <div class="nav" style="margin-top:12px;">
+          <button class="secondary" id="backToResult">Zurück</button>
+          <button id="restart2">Neu starten</button>
+        </div>
+      `;
+
+      document.getElementById("backToResult").addEventListener("click", showResult);
+      document.getElementById("restart2").addEventListener("click", () => {
+        state.index = 0;
+        state.chosen = Array(questions.length).fill(null);
+        state.tagScore = Object.create(null);
+        renderQuestion();
+      });
+    }
+
+    // =========================
+    // Security: simple HTML escaping
+    // =========================
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // Start
+    renderQuestion();
+  </script>
+</body>
+</html>
